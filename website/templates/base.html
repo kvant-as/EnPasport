@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <link rel="shortcut icon" href="{{ url_for('static', filename='img/logo.svg') }}">
+    <link rel="preload" as="font" type="font/woff2" href="{{ url_for('static', filename='fonts/Montserrat-Regular.woff2') }}" crossorigin>
+    <link rel="preload" as="font" type="font/woff2" href="{{ url_for('static', filename='fonts/Montserrat-SemiBold.woff2') }}" crossorigin>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
+    {% block extra_css %}{% endblock %}
+    <title>{% block title %}{{ config.APP_NAME }}{% endblock %}</title>
+  </head>
+  <body>
+    <header class="fixed-header">
+      <nav>
+        <a class="header-aside" href="{{ url_for('views.passport_page') }}">
+          <img src="{{ url_for('static', filename='img/logo.svg') }}" class="header-aside-logo" alt="">
+          <span class="title">{{ config.APP_NAME }}</span>
+          <span class="subtitle">Энергетические паспорта объектов обследования</span>
+        </a>
+        <div class="header-bside">
+          {% if db_connected is defined %}
+            <span class="db-pill {{ 'ok' if db_connected else 'fail' }}"
+                  title="{{ db_error or 'Соединение с PostgreSQL установлено' }}">
+              <span class="dot"></span>PostgreSQL: {{ 'подключено' if db_connected else 'нет связи' }}
+            </span>
+          {% endif %}
+        </div>
+      </nav>
+    </header>
+
+    <div class="flash-stack" aria-live="polite">
+      {% for category, message in get_flashed_messages(with_categories=true) %}
+        <div class="flash flash-{{ category }}" role="status">
+          <span>{{ message }}</span>
+          <button type="button" class="flash-close" aria-label="Закрыть" onclick="this.parentElement.remove()"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        </div>
+      {% endfor %}
+    </div>
+
+    <main class="page">
+      {% block content %}{% endblock %}
+    </main>
+
+    {% block scripts %}{% endblock %}
+  </body>
+</html>

@@ -1,0 +1,310 @@
+{% extends 'base.html' %}
+{% from 'macros/forms.html' import field, radio_group %}
+{% block title %}{% if passport %}Паспорт № {{ passport.id }}{% else %}Новый паспорт{% endif %} — {{ config.APP_NAME }}{% endblock %}
+
+{% block content %}
+<div class="layout">
+  <aside class="sidebar">
+    <div class="panel">
+      <div class="panel-title">Разделы</div>
+      <ol class="section-nav">
+        <li><a href="#sec-0"><span class="nav-num"></span>Объект и регион</a></li>
+        <li><a href="#sec-1"><span class="nav-num">1</span>Общие сведения</a></li>
+        <li><a href="#sec-2"><span class="nav-num">2</span>Энергобаланс</a></li>
+        <li><a href="#sec-3"><span class="nav-num">3</span>Нормирование</a></li>
+        <li><a href="#sec-4"><span class="nav-num">4</span>Перечень ЭСМ</a></li>
+        <li><a href="#sec-5"><span class="nav-num">5</span>Прогрессивные нормы</a></li>
+        <li><a href="#sec-6"><span class="nav-num">6</span>Реквизиты и отметки</a></li>
+        <li><a href="#sec-7"><span class="nav-num"></span>Контакты отправителя</a></li>
+      </ol>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title panel-title-row">
+        Сохраненные паспорта
+        <a class="link-small" href="{{ url_for('views.passport_page') }}">Новый</a>
+      </div>
+      {% if not db_connected %}
+        <p class="muted">Нет связи с базой. Проверьте подключение в .env</p>
+      {% elif passports %}
+        <ul class="saved-list">
+          {% for p in passports %}
+            <li class="{% if passport and passport.id == p.id %}active{% endif %}">
+              <a href="{{ url_for('views.passport_page', id=p.id) }}">
+                <span class="saved-name">№ {{ p.id }} · {{ p.org_name }}</span>
+                <span class="saved-meta">{{ p.reporting_year }} г. · {{ region_names.get(p.region, '—') }} · {{ p.updated_at|ru_datetime }}</span>
+              </a>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="muted">Сохраненных паспортов пока нет</p>
+      {% endif %}
+    </div>
+  </aside>
+
+  <form method="post" action="{{ url_for('views.passport_save') }}" class="passport-form" id="passportForm" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if passport %}<input type="hidden" name="passport_id" value="{{ passport.id }}">{% endif %}
+
+    <div class="form-head">
+      <div>
+        <div class="eyebrow">Примерная форма · пост. Совмина № 448 от 03.09.2026</div>
+        <h1>Энергетический паспорт объекта обследования</h1>
+        {% if passport %}
+          <p class="muted">Паспорт № {{ passport.id }} · создан {{ passport.created_at|ru_datetime }} · изменен {{ passport.updated_at|ru_datetime }}</p>
+        {% else %}
+          <p class="muted">Новый паспорт · поля со звездочкой обязательны</p>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if errors %}
+      <div class="error-summary" role="alert">
+        Паспорт не сохранен: {{ errors|length }} {{ 'поле требует' if errors|length == 1 else 'полей требуют' if errors|length >= 5 else 'поля требуют' }} исправления
+      </div>
+    {% endif %}
+
+    <div class="sheet">
+    <!-- Служебные сведения -->
+    <section class="doc-section" id="sec-0">
+      <header class="doc-head"><span class="doc-num"></span><h2>Объект и регион</h2></header>
+      <div class="doc-body">
+      <p class="card-note">Нет в примерной форме. По области паспорт попадает в нужное управление по надзору, отчетный год относится к разделам 2 и 3</p>
+      <div class="grid grid-2">
+        <div class="field{% if errors.get('region') %} has-error{% endif %}">
+          <label for="f-region">Область (территориальное управление)<span class="req">*</span></label>
+          <select id="f-region" name="region" required>
+            <option value="">— выберите —</option>
+            {% for value, title in regions %}
+              <option value="{{ value }}" {% if form.region == value %}selected{% endif %}>{{ title }}</option>
+            {% endfor %}
+          </select>
+          {% if errors.get('region') %}<div class="field-error">{{ errors.region }}</div>{% endif %}
+        </div>
+        {{ field(form, errors, 'reporting_year', 'Отчетный год', required=True, attrs='inputmode="numeric" maxlength="4"') }}
+      </div>
+      </div>
+    </section>
+
+    <!-- 1 -->
+    <section class="doc-section" id="sec-1">
+      <header class="doc-head"><span class="doc-num">1</span><h2>Общие сведения</h2></header>
+      <div class="doc-body">
+      {{ field(form, errors, 'org_name', 'Наименование юридического лица или ФИО индивидуального предпринимателя', required=True, num='1.1') }}
+      {{ field(form, errors, 'org_address', 'Адрес места нахождения юридического лица или место жительства ИП', required=True, num='1.2') }}
+      <div class="grid grid-3">
+        {{ field(form, errors, 'unp', 'УНП (при наличии)', num='1.3', attrs='inputmode="numeric" maxlength="9"', hint='9 цифр') }}
+        {{ field(form, errors, 'okved_code', 'Код ОКЭД', required=True, num='1.4', attrs='inputmode="numeric" maxlength="5"', hint='ОКРБ 005-2011, 5 цифр') }}
+        {{ field(form, errors, 'tep_total', 'Годовое потребление ТЭР, т у.т.', 'number', required=True, num='1.5', attrs='data-role="tep-total"') }}
+      </div>
+      {{ field(form, errors, 'okved_name', 'Основной вид деятельности (наименование)') }}
+
+      {{ radio_group(form, errors, 'has_enms_cert', 'Сертификат системы энергетического менеджмента (СТБ ISO 50001)', [('yes', 'Да'), ('no', 'Нет')], num='1.6') }}
+      <div class="grid grid-2 depends" data-show-if="has_enms_cert=yes">
+        {{ field(form, errors, 'enms_cert_number', 'Номер сертификата', required=True) }}
+        {{ field(form, errors, 'enms_cert_valid_until', 'Срок действия до', 'date', required=True) }}
+      </div>
+      </div>
+    </section>
+
+    <!-- 2 -->
+    <section class="doc-section" id="sec-2">
+      <header class="doc-head"><span class="doc-num">2</span><h2>Энергобаланс и ключевые показатели <span class="h-sub">за отчетный год</span></h2></header>
+      <div class="doc-body">
+      <h3>2.1. Структура потребления ТЭР</h3>
+      <div class="balance-bar" id="balanceBar" aria-hidden="true">
+        <span data-seg="balance_fuel"></span><span data-seg="balance_heat"></span><span data-seg="balance_electric"></span>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table balance-table">
+          <thead><tr><th>Вид ТЭР</th><th class="num">т у.т.</th><th class="num">%</th></tr></thead>
+          <tbody>
+            {% for key, title in [('balance_fuel', 'Котельно-печное топливо'), ('balance_heat', 'Тепловая энергия'), ('balance_electric', 'Электрическая энергия')] %}
+              <tr class="{% if errors.get(key) %}has-error{% endif %}">
+                <td><label for="f-{{ key }}"><span class="swatch sw-{{ loop.index }}"></span>{{ title }}<span class="req">*</span></label></td>
+                <td class="num">
+                  <input id="f-{{ key }}" name="{{ key }}" value="{{ form.get(key, '') }}" inputmode="decimal" data-number data-role="balance" required>
+                  {% if errors.get(key) %}<div class="field-error">{{ errors[key] }}</div>{% endif %}
+                </td>
+                <td class="num share" data-share-for="{{ key }}">—</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td>Итого</td>
+              <td class="num" id="balanceTotal">—</td>
+              <td class="num">100 %</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <div class="inline-check {% if errors.get('balance_total') %}is-error{% endif %}" id="balanceCheck">
+        {{ errors.get('balance_total', '') }}
+      </div>
+
+      <h3>2.2. Удельный расход ТЭР на единицу продукции (работ, услуг)</h3>
+      {{ field(form, errors, 'specific_unit', 'Единица измерения', hint='Например: кг у.т./т продукции', cls='field-narrow') }}
+      <div class="grid grid-3">
+        {% for row in form.sc %}
+          {% set i = loop.index0 %}
+          <div class="sc-cell">
+            <div class="field{% if errors.get('sc_year_' ~ i) %} has-error{% endif %}">
+              <label for="f-sc_year_{{ i }}">Год</label>
+              <input id="f-sc_year_{{ i }}" name="sc_year_{{ i }}" value="{{ row.year }}" inputmode="numeric" maxlength="4">
+              {% if errors.get('sc_year_' ~ i) %}<div class="field-error">{{ errors['sc_year_' ~ i] }}</div>{% endif %}
+            </div>
+            <div class="field{% if errors.get('sc_value_' ~ i) %} has-error{% endif %}">
+              <label for="f-sc_value_{{ i }}">Удельный расход</label>
+              <input id="f-sc_value_{{ i }}" name="sc_value_{{ i }}" value="{{ row.value }}" inputmode="decimal" data-number>
+              {% if errors.get('sc_value_' ~ i) %}<div class="field-error">{{ errors['sc_value_' ~ i] }}</div>{% endif %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+      </div>
+    </section>
+
+    <!-- 3 -->
+    <section class="doc-section" id="sec-3">
+      <header class="doc-head"><span class="doc-num">3</span><h2>Нормирование</h2></header>
+      <div class="doc-body">
+      <p class="card-note">Заполняется при наличии установленных норм расхода и (или) предельных уровней потребления ТЭР</p>
+      {{ radio_group(form, errors, 'has_norms', 'Наличие установленных норм расхода и (или) предельных уровней потребления ТЭР', [('yes', 'Да'), ('no', 'Нет')], num='3.1') }}
+      <div class="depends" data-show-if="has_norms=yes">
+        {{ radio_group(form, errors, 'norms_compliance', 'Соответствие удельного расхода и (или) уровня потребления ТЭР установленным нормам', norms_compliance, num='3.2', required=True) }}
+        <div class="depends" data-show-if="norms_compliance=decrease,excess">
+          {{ field(form, errors, 'norms_deviation_percent', 'Величина отклонения, %', 'number', required=True, num='3.3', cls='field-narrow') }}
+        </div>
+      </div>
+      </div>
+    </section>
+
+    <!-- 4 -->
+    <section class="doc-section" id="sec-4">
+      <header class="doc-head"><span class="doc-num">4</span><h2>Перечень основных энергосберегающих мероприятий</h2></header>
+      <div class="doc-body">
+      <p class="card-note">На основании утвержденного отчета</p>
+      {% if errors.get('measures') %}<div class="field-error block">{{ errors.measures }}</div>{% endif %}
+      <div class="table-wrap">
+        <table class="data-table measures-table">
+          <thead>
+            <tr>
+              <th class="col-n">№</th>
+              <th>Наименование мероприятия<span class="req">*</span></th>
+              <th class="col-year">Планируемый год реализации<span class="req">*</span></th>
+              <th class="col-effect num">Плановый годовой эффект, т у.т.<span class="req">*</span></th>
+              <th class="col-del"></th>
+            </tr>
+          </thead>
+          <tbody id="measuresBody">
+            {% for m in form.measures %}
+              {% set i = loop.index0 %}
+              <tr class="measure-row">
+                <td class="col-n row-num">{{ loop.index }}.</td>
+                <td class="{% if errors.get('measure_name_' ~ i) %}has-error{% endif %}">
+                  <textarea name="measure_name" rows="1" aria-label="Наименование мероприятия">{{ m.name }}</textarea>
+                  {% if errors.get('measure_name_' ~ i) %}<div class="field-error">{{ errors['measure_name_' ~ i] }}</div>{% endif %}
+                </td>
+                <td class="{% if errors.get('measure_year_' ~ i) %}has-error{% endif %}">
+                  <input name="measure_year" value="{{ m.planned_year }}" inputmode="numeric" maxlength="4" aria-label="Планируемый год">
+                  {% if errors.get('measure_year_' ~ i) %}<div class="field-error">{{ errors['measure_year_' ~ i] }}</div>{% endif %}
+                </td>
+                <td class="num {% if errors.get('measure_effect_' ~ i) %}has-error{% endif %}">
+                  <input name="measure_effect" value="{{ m.effect }}" inputmode="decimal" data-number data-role="measure-effect" aria-label="Плановый эффект">
+                  {% if errors.get('measure_effect_' ~ i) %}<div class="field-error">{{ errors['measure_effect_' ~ i] }}</div>{% endif %}
+                </td>
+                <td class="col-del"><button type="button" class="icon-btn" data-action="remove-measure" title="Удалить строку" aria-label="Удалить строку"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td></td>
+              <td colspan="2">Итого по перечню</td>
+              <td class="num" id="measuresTotal">—</td>
+              <td></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <button type="button" class="btn btn-ghost btn-add" data-action="add-measure"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Добавить мероприятие</button>
+      </div>
+    </section>
+
+    <!-- 5 -->
+    <section class="doc-section" id="sec-5">
+      <header class="doc-head"><span class="doc-num">5</span><h2>Прогрессивные нормы расхода и (или) предельные уровни потребления ТЭР</h2></header>
+      <div class="doc-body">
+      <p class="card-note" id="sec5Note" data-threshold="{{ threshold }}">
+        Обязателен при годовом потреблении ТЭР от {{ threshold|num }} т у.т.<span class="req-note" id="sec5Badge" hidden> · для этого паспорта обязателен</span>
+      </p>
+      {{ field(form, errors, 'progressive_norms', 'Предложения по прогрессивным нормам расхода ТЭР и (или) предельным уровням потребления на предстоящий пятилетний период', 'textarea', num='5.1') }}
+      {{ field(form, errors, 'progressive_savings', 'Планируемая годовая экономия ТЭР от перехода на прогрессивные нормы, т у.т.', 'number', num='5.2', cls='field-narrow') }}
+      </div>
+    </section>
+
+    <!-- 6 -->
+    <section class="doc-section" id="sec-6">
+      <header class="doc-head"><span class="doc-num">6</span><h2>Реквизиты и отметки</h2></header>
+      <div class="doc-body">
+      <div class="grid grid-2">
+        {{ field(form, errors, 'audit_date_from', 'Энергоаудит проведен с', 'date', required=True, num='6.1') }}
+        {{ field(form, errors, 'audit_date_to', 'по', 'date', required=True) }}
+      </div>
+      {{ field(form, errors, 'auditor_name', 'Наименование организации-энергоаудитора', required=True, num='6.2') }}
+      <div class="grid grid-3">
+        {{ field(form, errors, 'contract_date', 'Договор на энергоаудит от', 'date', required=True, num='6.3') }}
+        {{ field(form, errors, 'contract_number', '№ договора', required=True) }}
+        {{ field(form, errors, 'report_date', 'Утвержденный отчет от', 'date', required=True, num='6.4') }}
+      </div>
+      <h3>Подписи</h3>
+      <div class="grid grid-2">
+        {{ field(form, errors, 'auditor_head', 'Руководитель организации-энергоаудитора (инициалы, фамилия)') }}
+        {{ field(form, errors, 'auditor_sign_date', 'Дата подписи', 'date') }}
+        {{ field(form, errors, 'client_head', 'Руководитель юридического лица или ИП (инициалы, фамилия)') }}
+        {{ field(form, errors, 'client_sign_date', 'Дата подписи', 'date') }}
+      </div>
+      </div>
+    </section>
+
+    <!-- Контакты -->
+    <section class="doc-section" id="sec-7">
+      <header class="doc-head"><span class="doc-num"></span><h2>Контакты отправителя</h2></header>
+      <div class="doc-body">
+      <p class="card-note">Кто отвечает за паспорт и перечень ЭСМ, ТЗ п. 3.1.2</p>
+      <div class="grid grid-3">
+        {{ field(form, errors, 'contact_name', 'ФИО', required=True, attrs='autocomplete="name"') }}
+        {{ field(form, errors, 'contact_phone', 'Телефон', 'tel', required=True, attrs='autocomplete="tel" placeholder="+375 (29) 000-00-00"') }}
+        {{ field(form, errors, 'contact_email', 'Электронная почта', 'email', required=True, attrs='autocomplete="email"') }}
+      </div>
+      </div>
+    </section>
+
+    </div>
+
+    <div class="form-actions">
+      <span class="muted" id="saveHint">{% if passport %}Изменения заменят сохраненную версию{% else %}Паспорт появится в списке слева{% endif %}</span>
+      <a class="btn btn-ghost" href="{{ url_for('views.passport_page') }}">{% if passport %}Новый паспорт{% else %}Очистить{% endif %}</a>
+      <button type="submit" class="btn btn-primary" {% if not db_connected %}disabled title="Нет подключения к базе данных"{% endif %}>
+        {% if passport %}Сохранить изменения{% else %}Сохранить паспорт{% endif %}
+      </button>
+    </div>
+  </form>
+</div>
+
+<template id="measureRowTpl">
+  <tr class="measure-row">
+    <td class="col-n row-num"></td>
+    <td><textarea name="measure_name" rows="1" aria-label="Наименование мероприятия"></textarea></td>
+    <td><input name="measure_year" inputmode="numeric" maxlength="4" aria-label="Планируемый год"></td>
+    <td class="num"><input name="measure_effect" inputmode="decimal" data-number data-role="measure-effect" aria-label="Плановый эффект"></td>
+    <td class="col-del"><button type="button" class="icon-btn" data-action="remove-measure" title="Удалить строку" aria-label="Удалить строку"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></td>
+  </tr>
+</template>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/passport.js') }}"></script>
+{% endblock %}

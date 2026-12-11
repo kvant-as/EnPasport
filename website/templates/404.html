@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% block title %}Не найдено — {{ config.APP_NAME }}{% endblock %}
+{% block content %}
+<section class="card empty-page">
+  <h1>Страница не найдена</h1>
+  <p>Возможно, паспорт был удален или ссылка неверна.</p>
+  <a class="btn btn-primary" href="{{ url_for('views.passport_page') }}">К форме паспорта</a>
+</section>
+{% endblock %}

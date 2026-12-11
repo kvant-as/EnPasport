@@ -1,0 +1,35 @@
+:root {
+  --space-4: 4px; --space-8: 8px; --space-12: 12px; --space-16: 16px;
+  --space-20: 20px; --space-24: 24px; --space-32: 32px; --space-40: 40px;
+  --content-max-width: 1440px;
+  --card-pad: var(--space-24);
+  --card-radius: 12px;
+  --panel-radius: 8px;
+  --control-radius: 8px;
+
+  /* Палитра в духе EnPlans */
+  --primary: #00798f;
+  --primary-hover: #006577;
+  --primary-light: #e9fcff;
+  --accent: #14a4ba;
+  /* Нейтрали с легким бирюзовым оттенком — в тон акценту */
+  --body-background: #f3f6f6;
+  --surface: #ffffff;
+  --surface-sunken: #f7f9f9;
+  --border-color: rgba(16, 52, 60, 0.09);
+  --border-strong: rgba(16, 52, 60, 0.2);
+  --text-title: #17282c;
+  --text: #2b3b3f;
+  --text-subtitle: #55666a;
+  --text-muted: #6b7b7f;
+  --danger: #b42318;
+  --danger-light: #fdf3f2;
+  --success: #2f7a4f;
+  /* Шкала энергобаланса: один тон, три ступени */
+  --seg-1: #00798f;
+  --seg-2: #4aa7b8;
+  --seg-3: #a6d3db;
+}
+@font-face { font-family: 'Montserrat'; src: url('../fonts/Montserrat-Regular.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Montserrat'; src: url('../fonts/Montserrat-Medium.woff2') format('woff2'); font-weight: 500; font-display: swap; }
+@font-face { font-family: 'Montserrat'; src: url('../fonts/Montserrat-SemiBold.woff2') format('woff2'); font-weight: 600; font-display: swap; }

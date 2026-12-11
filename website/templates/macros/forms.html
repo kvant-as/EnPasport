@@ -1,0 +1,33 @@
+{# Поле формы: подпись, ввод, подсказка и ошибка. #}
+{% macro field(form, errors, name, label, type='text', required=False, hint=None, cls='', attrs='', num=None) -%}
+<div class="field {{ cls }}{% if errors.get(name) %} has-error{% endif %}">
+  <label for="f-{{ name }}">
+    {% if num %}<span class="field-num">{{ num }}</span>{% endif %}{{ label }}{% if required %}<span class="req" aria-hidden="true">*</span>{% endif %}
+  </label>
+  {% if type == 'textarea' -%}
+    <textarea id="f-{{ name }}" name="{{ name }}" rows="4" {% if required %}required{% endif %} {{ attrs|safe }}>{{ form.get(name, '') }}</textarea>
+  {%- else -%}
+    <input id="f-{{ name }}" name="{{ name }}" type="{{ 'text' if type == 'number' else type }}"
+           value="{{ form.get(name, '') }}"
+           {% if type == 'number' %}inputmode="decimal" data-number{% endif %}
+           {% if required %}required{% endif %} {{ attrs|safe }}>
+  {%- endif %}
+  {% if errors.get(name) %}<div class="field-error">{{ errors[name] }}</div>
+  {% elif hint %}<div class="field-hint">{{ hint }}</div>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro radio_group(form, errors, name, label, options, num=None, required=False) -%}
+<fieldset class="field radio-field{% if errors.get(name) %} has-error{% endif %}">
+  <legend>{% if num %}<span class="field-num">{{ num }}</span>{% endif %}{{ label }}{% if required %}<span class="req" aria-hidden="true">*</span>{% endif %}</legend>
+  <div class="segmented">
+    {% for value, title in options %}
+      <label class="segment">
+        <input type="radio" name="{{ name }}" value="{{ value }}" {% if form.get(name) == value %}checked{% endif %}>
+        <span>{{ title }}</span>
+      </label>
+    {% endfor %}
+  </div>
+  {% if errors.get(name) %}<div class="field-error">{{ errors[name] }}</div>{% endif %}
+</fieldset>
+{%- endmacro %}

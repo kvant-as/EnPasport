@@ -1,0 +1,9 @@
+.vscode
+*.pyc
+*.pyo
+__pycache__/
+.venv/
+.env
+logs/
+*.log
+instance/
